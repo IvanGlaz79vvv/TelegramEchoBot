@@ -1,0 +1,6 @@
+ftp.host=192.168.1.1
+ftp.user=exapmle
+ftp.password=exapmle
+ftp.remoteDir=/exapmle/exapmle
+ftp.controlEncoding=CP866
+ftp.PHOTO_DIR=C:\\Projects\\Skillbox\\Telegram\\TelegramEchoBot\\Photo

@@ -1,0 +1,27 @@
+package bot.service;
+
+import bot.model.User;
+
+import java.nio.file.Path;
+import java.util.List;
+
+public interface FileStorage {
+
+    /** Список имён файлов в папке ("" — общая). */
+    List<String> list(String folder);
+
+    /**
+     * Сохранить один файл в папку.
+     * @param filePath путь к временному файлу на диске
+     * @param folder   имя папки ("" — общая, иначе — личная папка юзера)
+     * @param fileName желаемое имя файла
+     * @return список фактических имён сохранённых файлов (пустой — если ничего не сохранилось)
+     */
+    List<String> upload(String filePath, String folder, String fileName);
+
+    /** Скачать файл из папки; null — если файла нет. */
+    Path download(String folder, String fileName);
+
+    /** Единая формула личной папки: "chatId_firstName". */
+    String userFolder(User user);
+}

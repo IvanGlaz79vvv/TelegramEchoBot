@@ -1,0 +1,62 @@
+Main.main()
+  └─ new BotInitializer()                       ← ТОЧКА СБОРКИ №1 (конструктор)
+       ├─ new ConfigReaderProperties()          → .read() → Config (record, сам себя валидирует)
+       ├─ new OkHttpTelegramClient(config.botApiToken())   ← HTTP-клиент к Telegram
+       ├─ new KeyboardFactory()                 ← экземпляр №1 (уйдёт в MessageSender)
+       └─ new MessageSender(telegramClient, config, keyboardFactory)
+
+BotInitializer.start()                          ← ТОЧКА СБОРКИ №2 (метод!)
+  ├─ new TelegramBotsLongPollingApplication()   ← локальная, живёт внутри start()
+  └─ new EchoBot(messageSender)                 ← бот рождается ЗДЕСЬ, а не в конструкторе
+       ├─ new KeyboardFactory()                 ← ⚠ экземпляр №2 (поле, сейчас не используется)
+       ├─ new CommandDispatcher(messageSender)  ← маршрутизатор команд
+       │    └─ registerCommands() → РЕФЛЕКСИЯ: newInstance() для StartCommand, HelpCommand
+       └─ this.messageInfo = getMessageInfo()   ← ⚠ метода getMessageInfo() НЕ СУЩЕСТВУЕТ
+
+
+
+Основной класс бота (EchoBot)
+    Отвечает за обработку входящих обновлений
+    Реализует логику взаимодействия с Telegram API
+    Содержит основную бизнес-логику
+    Должен реализовывать интерфейс LongPollingSingleThreadUpdateConsumer
+    Метод consume(Update update) — точка входа для обработки сообщений
+
+MessageSender
+    Сервис для отправки сообщений
+    Абстрагирует работу с Telegram API
+    Отвечает за:
+        отправку текстовых сообщений
+        обработку ошибок отправки
+        логирование
+        кэширование данных
+
+Config
+    Хранит конфигурационные параметры
+    Содержит:
+        токен бота
+        пути к файлам
+        настройки подключения
+        параметры окружения
+
+Репозитории
+    Работают с данными
+    Могут включать:
+        UserRepository — работа с пользователями
+        PhotoRepository — работа с медиафайлами
+        CommandRepository — хранение команд
+
+MessageInfo
+    DTO-объект для хранения информации о сообщениях
+    Содержит метаданные сообщений
+    Используется для:
+        кэширования
+        логирования
+        аналитики
+
+Дополнительные сервисы
+    Обработка команд
+    Работа с файлами
+    Валидация данных
+    Кэширование
+    Логирование

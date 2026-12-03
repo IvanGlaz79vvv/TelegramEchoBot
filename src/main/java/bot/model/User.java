@@ -1,11 +1,13 @@
-package bot.repository;
+package bot.model;
 
 import java.util.List;
 
 public record User(
-        Long userId,
+        Long chatId,
         String firstName,
-        String lastSeen,
         List<String> completedLessons
 ) {
+    public String folderName() {
+        return chatId + "_" + firstName; // "1226479095_ГЛАЗ Иван"
+    }
 }

@@ -1,8 +1,8 @@
-import bot.BotInitializer;
+package bot;
 
 public class Main {
     public static void main(String[] args) {
-        BotInitializer.botInitializer();
-
+        BotInitializer botInitializer = new BotInitializer();
+        botInitializer.start();
     }
 }
