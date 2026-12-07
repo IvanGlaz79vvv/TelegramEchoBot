@@ -1,6 +1,6 @@
 package bot.service;
 
-import bot.model.User;
+import bot.model.BotUser;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -22,6 +22,8 @@ public interface FileStorage {
     /** Скачать файл из папки; null — если файла нет. */
     Path download(String folder, String fileName);
 
+    boolean delete(String folder, String fileName);
+
     /** Единая формула личной папки: "chatId_firstName". */
-    String userFolder(User user);
+    String userFolder(BotUser user);
 }

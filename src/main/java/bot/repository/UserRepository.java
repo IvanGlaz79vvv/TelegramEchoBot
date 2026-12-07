@@ -1,14 +1,14 @@
 package bot.repository;
 
-import bot.model.User;
+import bot.model.BotUser;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 public class UserRepository {
-    private Map<Long, User> users = new HashMap<>(); //chatId->firstName
+    private Map<Long, BotUser> users = new HashMap<>(); //chatId->firstName
 
-    public Map<Long, User> getUsers() {
+    public Map<Long, BotUser> getUsers() {
         return users;
     }
 
@@ -17,8 +17,8 @@ public class UserRepository {
         return userChatId;
     }
 
-    public User getOrCreate(Long chatId, String firstName) {
+    public BotUser getOrCreate(Long chatId, String firstName) {
         return users.computeIfAbsent(chatId,
-                id -> new User(id, firstName, List.of()));
+                id -> new BotUser(id, firstName, List.of()));
     }
 }

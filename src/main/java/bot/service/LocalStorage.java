@@ -1,7 +1,7 @@
 package bot.service;
 
 import bot.config.Config;
-import bot.model.User;
+import bot.model.BotUser;
 import bot.util.FolderResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +27,7 @@ public class LocalStorage implements FileStorage {
 
     @Override
     public List<String> list(String folder) {
-        Path path = folderResolver.resolve(folder);
+        Path path = folderResolver.resolve(folder, config);
         ScanDirService.ScanResult result = scanDirService.scan(path);
         return new ArrayList<>(result.files.keySet());
     }
@@ -38,7 +38,7 @@ public class LocalStorage implements FileStorage {
         List<String> saved = new ArrayList<>();
 
         // Шаг 1. Путь до папки юзера (folder может быть "" — общая)
-        Path dir = folderResolver.resolve(folder);
+        Path dir = folderResolver.resolve(folder, config);
 
         // Шаг 2. Создать папку, если её нет; не вышло — ранний выход
         try {
@@ -64,14 +64,11 @@ public class LocalStorage implements FileStorage {
         return saved;
     }
 
-
-
     @Override
     public Path download(String folder, String fileName) {
-        Path path = null;
-        return path;
+        Path path = folderResolver.resolve(folder,config).resolve(fileName);
+        return Files.exists(path) ? path : null;
     }
-
 
     private Path resolveUniquePath(Path targetDir, String baseName) {
         Path candidate = targetDir.resolve(baseName);
@@ -79,32 +76,33 @@ public class LocalStorage implements FileStorage {
             return candidate;
         }
 
-        String name = baseName;
+        int dotIndex = baseName.lastIndexOf('.');
+        String core = dotIndex > 0 ? baseName.substring(0, dotIndex) : baseName;
+        String ext = dotIndex > 0 ? baseName.substring(dotIndex) : "";
         int suffix = 1;
 
         // Ищем свободное имя: photo.jpg → photo_1.jpg → photo_2.jpg и т.д.
+        candidate = targetDir.resolve(core + "_" + suffix + ext);
         while (Files.exists(candidate)) {
-            // Разбиваем имя на имя и расширение
-            int dotIndex = name.lastIndexOf('.');
-            String core;
-            String ext;
-            if (dotIndex >= 0) {
-                core = name.substring(0, dotIndex);
-                ext = name.substring(dotIndex);
-            } else {
-                core = name;
-                ext = "";
-            }
-
-            name = core + "_" + suffix + ext;
-            candidate = targetDir.resolve(name);
             suffix++;
+            candidate = targetDir.resolve(core + "_" + suffix + ext);
         }
         return candidate;
     }
 
     @Override
-    public String userFolder(User user) {
+    public boolean delete(String folder, String fileName) {
+        try {
+            return Files.deleteIfExists(
+                    folderResolver.resolve(folder, config).resolve(fileName));
+        } catch (IOException e) {
+            log.warn("Не удалось удалить {} из {}: {}", fileName, folder, e.getMessage(), e);
+            return false;
+        }
+    }
+
+    @Override
+    public String userFolder(BotUser user) {
         return folderResolver.userFolder(user);
     }
 }

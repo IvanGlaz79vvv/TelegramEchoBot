@@ -38,11 +38,15 @@ public class ConfigReaderProperties implements ConfigReader {
         if (PHOTO_DIR == null || PHOTO_DIR.isBlank()) {
             throw new IllegalStateException("Не задан ключ ftp.PHOTO_DIR в ftp.properties!");
         }
+        String PUBLIC = props.getProperty("ftp.PUBLIC");
+        if (PUBLIC == null || PUBLIC.isBlank()) {
+            throw new IllegalStateException("Не задан ключ ftp.PUBLIC в ftp.properties!");
+        }
         String myId = props.getProperty("ftp.myId");
         boolean useFtp =  Boolean.parseBoolean(props.getProperty("ftp.useFtp", "true"));
 
         log.info("Отработал Config read()");
 
-        return new Config(token, host, user, password, remoteDir, controlEncoding, Path.of(PHOTO_DIR), useFtp, myId);
+        return new Config(token, host, user, password, remoteDir, controlEncoding, Path.of(PHOTO_DIR), Path.of(PUBLIC), useFtp, myId);
     }
 }

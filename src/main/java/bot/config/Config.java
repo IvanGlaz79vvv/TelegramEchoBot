@@ -12,6 +12,7 @@ String password,
 String remoteDir,
 String controlEncoding,
 Path PHOTO_DIR,
+Path PUBLIC,
 boolean useFtp,
 String myId) {
 
@@ -20,6 +21,7 @@ String myId) {
     public Config {
         require(botApiToken, "botApiToken");
         require(PHOTO_DIR, "PHOTO_DIR");
+        require(PUBLIC, "PUBLIC");
         if (useFtp) {
             require(host, "host");
             require(user, "user");
@@ -29,9 +31,9 @@ String myId) {
         }
 
         if (useFtp) {
-            log.info("Конфигурация загружена: PHOTO_DIR={}, режим: ftp, host={}", PHOTO_DIR, host);
+            log.info("Конфигурация загружена: PUBLIC={}, режим: ftp, host={}", PUBLIC, host);
         } else {
-            log.info("Конфигурация загружена: PHOTO_DIR={}, режим: локальная папка", PHOTO_DIR);
+            log.info("Конфигурация загружена: PUBLIC={}, режим: локальная папка", PUBLIC);
         }
     }
 

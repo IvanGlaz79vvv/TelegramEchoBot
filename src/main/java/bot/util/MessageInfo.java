@@ -16,7 +16,7 @@ public record MessageInfo(
         var msg = update.getMessage();
         var chat = msg.getChat();
         return new MessageInfo(
-                msg.getText(),
+                msg.hasText() ? msg.getText() : null,
 //                String.valueOf(msg.getChatId()),
                 msg.getChatId(),
                 chat.getFirstName() != null ? chat.getFirstName() : "Неизвестно",

@@ -3,10 +3,7 @@ package bot;
 import bot.config.Config;
 import bot.config.ConfigReaderProperties;
 import bot.keyboard.KeyboardFactory;
-import bot.service.FileStorage;
-import bot.service.LocalStorage;
-import bot.service.MessageSender;
-import bot.util.FolderResolver;
+import bot.service.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
@@ -22,21 +19,30 @@ public class BotInitializer {
     private final MessageSender messageSender;
     private final KeyboardFactory keyboardFactory;
     private final FileStorage fileStorage;
+    private final FileRegistry fileRegistry;
+    private final PhotoHandler photoHandler;
+    private final UploadModeService uploadModeService;
+
 
     public BotInitializer() {
         var configReader = new ConfigReaderProperties();
         this.config = configReader.read();
         this.telegramClient = new OkHttpTelegramClient(config.botApiToken());
         this.keyboardFactory = new KeyboardFactory();
-        this.fileStorage = new LocalStorage(config);
-        this.messageSender = new MessageSender(telegramClient, config, keyboardFactory, fileStorage);
+        this.fileStorage = config.useFtp()
+                ? new FtpStorage(config)
+                : new LocalStorage(config);
+        this.uploadModeService = new  UploadModeService();
+        this.messageSender = new MessageSender(telegramClient, keyboardFactory, uploadModeService);
+        this.fileRegistry = new FileRegistry();
+        this.photoHandler = new PhotoHandler(messageSender, fileStorage, fileRegistry, uploadModeService);
     }
 
     public void start() {
         log.info("Запуск");
         var botsApplication = new TelegramBotsLongPollingApplication();
         try {
-            botsApplication.registerBot(config.botApiToken(), new EchoBot(messageSender, keyboardFactory));
+            botsApplication.registerBot(config.botApiToken(), new EchoBot(messageSender, keyboardFactory, photoHandler, fileStorage, uploadModeService));
             log.info("Бот зарегистрирован в TelegramBotsLongPollingApplication");
 
             // Ключевой маркер: если этой строки нет — код не дошёл до сна (ошибка в registerBot)

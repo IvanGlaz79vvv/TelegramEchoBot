@@ -2,7 +2,7 @@ package bot.model;
 
 import java.util.List;
 
-public record User(
+public record BotUser(
         Long chatId,
         String firstName,
         List<String> completedLessons
