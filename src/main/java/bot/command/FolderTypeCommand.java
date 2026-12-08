@@ -1,6 +1,6 @@
 package bot.command;
 
-public enum FolderType {
+public enum FolderTypeCommand {
     PUBLIC,
     MY
 }

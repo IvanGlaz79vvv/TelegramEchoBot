@@ -1,11 +1,11 @@
 package bot.command;
 
-import bot.service.MessageSender;
+import bot.service.MessageSenderService;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
 public class HelpCommand implements Command {
 
-    private final MessageSender messageSender;
+    private final MessageSenderService messageSender;
 
     private final String startText = """
             Бот служит для загрузки файлов на домашний FTP.
@@ -14,7 +14,7 @@ public class HelpCommand implements Command {
              - После загрузки фото нажите любую кнопку на клавиатуре и появится новая кнопка фото под именем которое Вы ввели.
             """;
 
-    public HelpCommand(MessageSender messageSender) {
+    public HelpCommand(MessageSenderService messageSender) {
         this.messageSender = messageSender;
     }
 

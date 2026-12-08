@@ -1,15 +1,15 @@
 package bot.command;
 
-import bot.service.MessageSender;
+import bot.service.MessageSenderService;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
-public class HttpLessons implements Command {
+public class HttpLessonsCommand implements Command {
 
-    private final MessageSender messageSender;
+    private final MessageSenderService messageSender;
 
     private final String startText = "<b>HTTP (HyperText Transfer Protocol)</b> — протокол передачи гипертекста. Это сетевой протокол прикладного уровня, который используется для обмена данными между клиентом и сервером в интернете.";
 
-    public HttpLessons(MessageSender messageSender) {
+    public HttpLessonsCommand(MessageSenderService messageSender) {
         this.messageSender = messageSender;
     }
 

@@ -1,8 +1,9 @@
 package bot.command;
 
 import bot.keyboard.KeyboardFactory;
-import bot.service.FileStorage;
-import bot.service.MessageSender;
+import bot.service.FileStorageService;
+import bot.service.MessageSenderService;
+import bot.service.UploadModeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.telegram.telegrambots.meta.api.objects.Update;
@@ -14,12 +15,14 @@ import java.util.Map;
 
 public class BotCommands {
     private static final Logger log = LoggerFactory.getLogger(BotCommands.class);
-    private final MessageSender messageSender;
+    private final MessageSenderService messageSender;
     private final Map<String, Command> commandHandlers = new HashMap<>();
+    private final UploadModeService uploadModeService;
 
-    public BotCommands(MessageSender messageSender, FileStorage fileStorage, KeyboardFactory keyboardFactory) {
+    public BotCommands(MessageSenderService messageSender, FileStorageService fileStorage, KeyboardFactory keyboardFactory, UploadModeService uploadModeService) {
         this.messageSender = messageSender;
-        registerCommands(fileStorage, keyboardFactory);
+        this.uploadModeService = uploadModeService;
+        registerCommands(fileStorage, keyboardFactory, uploadModeService);
     }
 
     // Список надписей для кнопок (в том порядке, как хотим видеть)
@@ -38,15 +41,16 @@ public class BotCommands {
             Map.entry("❓Помощь", "/help")
     );
 
-    private void registerCommands(FileStorage fileStorage, KeyboardFactory keyboardFactory) {
+    private void registerCommands(FileStorageService fileStorage, KeyboardFactory keyboardFactory, UploadModeService uploadModeService) {
         List<Class<? extends Command>> classes = List.of(
                 StartCommand.class,
                 HelpCommand.class
                 // сюда потом добавишь другие простые команды, когда будут
         );
 
-        commandHandlers.put("/public", new FolderCommand("/public", FolderType.PUBLIC, fileStorage, messageSender,keyboardFactory));
-        commandHandlers.put("/myfolder", new FolderCommand("/myfolder", FolderType.MY, fileStorage, messageSender,keyboardFactory));
+        commandHandlers.put("/public", new FolderCommand("/public", FolderTypeCommand.PUBLIC, fileStorage, messageSender, keyboardFactory, uploadModeService));
+        commandHandlers.put("/myfolder", new FolderCommand("/switch-mine", FolderTypeCommand.MY, fileStorage, messageSender, keyboardFactory, uploadModeService));
+        commandHandlers.put("delete_file", new DeleteFileCallbackCommand(fileStorage, messageSender, keyboardFactory, uploadModeService));
 
         for (Class<? extends Command> clazz : classes) {
             Command cmd = createCommandInstance(clazz);
@@ -60,7 +64,7 @@ public class BotCommands {
     // Выносим логику создания в отдельный метод, чтобы не было каши в цикле
     private Command createCommandInstance(Class<? extends Command> clazz) {
         try {
-            return clazz.getConstructor(MessageSender.class).newInstance(messageSender);
+            return clazz.getConstructor(MessageSenderService.class).newInstance(messageSender);
         } catch (ReflectiveOperationException e) {
             log.error("Не удалось создать команду {}", clazz.getSimpleName(), e);
             throw new RuntimeException("Ошибка создания команды " + clazz.getSimpleName(), e);

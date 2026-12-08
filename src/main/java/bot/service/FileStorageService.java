@@ -1,11 +1,11 @@
 package bot.service;
 
-import bot.model.BotUser;
+import bot.model.UserModel;
 
 import java.nio.file.Path;
 import java.util.List;
 
-public interface FileStorage {
+public interface FileStorageService {
 
     /** Список имён файлов в папке ("" — общая). */
     List<String> list(String folder);
@@ -25,5 +25,5 @@ public interface FileStorage {
     boolean delete(String folder, String fileName);
 
     /** Единая формула личной папки: "chatId_firstName". */
-    String userFolder(BotUser user);
+    String userFolder(UserModel user);
 }

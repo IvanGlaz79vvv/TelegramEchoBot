@@ -6,15 +6,16 @@ import org.slf4j.LoggerFactory;
 import java.nio.file.Path;
 
 public record Config(String botApiToken,
-String host,
-String user,
-String password,
-String remoteDir,
-String controlEncoding,
-Path PHOTO_DIR,
-Path PUBLIC,
-boolean useFtp,
-String myId) {
+                     String host,
+                     String user,
+                     String password,
+                     String remoteDir,
+                     String controlEncoding,
+                     Path PHOTO_DIR,
+                     Path PUBLIC,
+                     String publicFolder,
+                     boolean useFtp,
+                     String myId) {
 
     private static final Logger log = LoggerFactory.getLogger(Config.class);
 
@@ -28,13 +29,17 @@ String myId) {
             require(password, "password");
             require(remoteDir, "remoteDir");
             require(controlEncoding, "controlEncoding");
+            require(publicFolder, "publicFolder");
         }
 
-        if (useFtp) {
+        log.info("Конфигурация загружена: PUBLIC={}, режим: {}, publicFolder={}",
+                PUBLIC, useFtp ? "ftp" : "локальная папка", publicFolder);
+
+        /*if (useFtp) {
             log.info("Конфигурация загружена: PUBLIC={}, режим: ftp, host={}", PUBLIC, host);
         } else {
             log.info("Конфигурация загружена: PUBLIC={}, режим: локальная папка", PUBLIC);
-        }
+        }*/
     }
 
     private static void require(Object value, String name) {

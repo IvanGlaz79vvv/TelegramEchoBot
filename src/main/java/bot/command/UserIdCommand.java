@@ -1,6 +1,6 @@
 package bot.command;
 
-import bot.service.MessageSender;
+import bot.service.MessageSenderService;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
 /**
@@ -8,11 +8,11 @@ import org.telegram.telegrambots.meta.api.objects.Update;
  */
 public class UserIdCommand implements Command {
 
-    private final MessageSender messageSender;
+    private final MessageSenderService messageSender;
 
     private final String answerPattern = "Ваш ID: %s";
 
-    public UserIdCommand(MessageSender messageSender) {
+    public UserIdCommand(MessageSenderService messageSender) {
         this.messageSender = messageSender;
     }
 

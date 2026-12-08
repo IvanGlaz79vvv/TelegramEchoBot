@@ -1,8 +1,8 @@
 package bot.service;
 
 import bot.config.Config;
-import bot.model.BotUser;
-import bot.util.FolderResolver;
+import bot.model.UserModel;
+import bot.util.FolderResolverUtil;
 import org.apache.commons.net.ftp.FTP;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPReply;
@@ -17,42 +17,60 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-public class FtpStorage implements FileStorage {
-    private static final Logger log = LoggerFactory.getLogger(FtpStorage.class);
+public class FtpStorageService implements FileStorageService {
+    private static final Logger log = LoggerFactory.getLogger(FtpStorageService.class);
 
     private final Config config;
-    private final FolderResolver folderResolver;
+    private final FolderResolverUtil folderResolver;
 
-    public FtpStorage(Config config) {
+    private FTPClient ftp;   // одно живое соединение на всех
+
+    public FtpStorageService(Config config) {
         this.config = config;
-        this.folderResolver = new FolderResolver(config);
+        this.folderResolver = new FolderResolverUtil(config);
+    }
+
+    /** Возвращает живое соединение: если сессия отвалилась — переподключается.
+     *  synchronized: FTPClient не потокобезопасен, а пользователи пишут одновременно. */
+    private synchronized FTPClient client() throws IOException {
+        if (ftp != null && ftp.isConnected()) {
+            try {
+                if (ftp.sendNoOp() && FTPReply.isPositiveCompletion(ftp.getReplyCode())) {
+                    return ftp;   // сессия жива — используем её
+                }
+            } catch (IOException e) {
+                log.info("FTP: сессия отвалилась, переподключаюсь");
+            }
+            try {
+                ftp.disconnect();
+            } catch (IOException ignored) {
+            }
+        }
+        ftp = new FTPClient();
+        ftp.setControlEncoding(config.controlEncoding());
+        log.info("FTP: подключаюсь к {}", config.host());
+        ftp.connect(config.host());
+        int reply = ftp.getReplyCode();
+        if (!FTPReply.isPositiveCompletion(reply)) {
+            log.error("FTP: подключение отклонено, код {}", reply);
+            throw new IOException("FTP: подключение отклонено, код " + reply);
+        }
+        if (!ftp.login(config.user(), config.password())) {
+            log.error("FTP: логин не прошёл, код {}", ftp.getReplyCode());
+            throw new IOException("FTP: логин не прошёл, код " + ftp.getReplyCode());
+        }
+        log.info("FTP: домашний каталог {}", ftp.printWorkingDirectory());
+        ftp.enterLocalPassiveMode();
+        ftp.setFileType(FTP.BINARY_FILE_TYPE);
+        return ftp;
     }
 
     @Override
     public List<String> upload(String filePath, String folder, String fileName) {
+        String dir = subDir(folder);
         List<String> saved = new ArrayList<>();
-        FTPClient ftp = new FTPClient();
-
-        ftp.setControlEncoding(config.controlEncoding());
         try {
-            log.info("FTP: подключаюсь к {}", config.host());
-            ftp.connect(config.host());
-            int reply = ftp.getReplyCode();
-            if (!FTPReply.isPositiveCompletion(reply)) {
-                log.error("FTP: подключение отклонено, код {}", reply);
-                return saved;
-            }
-            if (!ftp.login(config.user(), config.password())) {
-                log.error("FTP: логин не прошёл, код {}", ftp.getReplyCode());
-                return saved;
-            }
-
-            log.info("FTP: домашний каталог {}", ftp.printWorkingDirectory());
-
-            ftp.enterLocalPassiveMode();
-            ftp.setFileType(FTP.BINARY_FILE_TYPE);
-
-            String dir = (folder == null || folder.isEmpty()) ? "" : folder + "/";
+            FTPClient ftp = client();
             String remoteDir = config.remoteDir() + dir;
             String remotePath = remoteDir + fileName;
             log.info("FTP: сохраняю '{}' в '{}'", fileName, remotePath);
@@ -67,34 +85,18 @@ public class FtpStorage implements FileStorage {
                     saved.add(fileName);
                 }
             }
-
-            ftp.logout();
         } catch (IOException e) {
             log.error("FTP: ошибка передачи", e);
-        } finally {
-            try {
-                ftp.disconnect();
-            } catch (IOException ignored) {
-            }
         }
         return saved;
     }
 
     @Override
     public List<String> list(String folder) {
+        String dir = subDir(folder);
         List<String> names = new ArrayList<>();
-        FTPClient ftp = new FTPClient();
-
-        ftp.setControlEncoding(config.controlEncoding());
         try {
-            ftp.connect(config.host());
-            if (!FTPReply.isPositiveCompletion(ftp.getReplyCode()) || !ftp.login(config.user(), config.password())) {
-                log.error("FTP: не удалось подключиться для листинга, код {}", ftp.getReplyCode());
-                return names;
-            }
-            ftp.enterLocalPassiveMode();
-
-            String dir = (folder == null || folder.isEmpty()) ? "" : folder + "/";
+            FTPClient ftp = client();
             String remoteDir = config.remoteDir() + dir;
             log.info("FTP: листинг '{}'", remoteDir);
 
@@ -105,32 +107,17 @@ public class FtpStorage implements FileStorage {
                     names.add(slash >= 0 ? full.substring(slash + 1) : full);
                 }
             }
-            ftp.logout();
         } catch (IOException e) {
             log.error("FTP: ошибка листинга", e);
-        } finally {
-            try {
-                ftp.disconnect();
-            } catch (IOException ignored) {
-            }
         }
         return names;
     }
 
     @Override
     public Path download(String folder, String fileName) {
-        FTPClient ftp = new FTPClient();
-        ftp.setControlEncoding(config.controlEncoding());
+        String dir = subDir(folder);
         try {
-            ftp.connect(config.host());
-            if (!FTPReply.isPositiveCompletion(ftp.getReplyCode()) || !ftp.login(config.user(), config.password())) {
-                log.error("FTP: не удалось подключиться для скачивания, код {}", ftp.getReplyCode());
-                return null;
-            }
-            ftp.enterLocalPassiveMode();
-            ftp.setFileType(FTP.BINARY_FILE_TYPE);
-
-            String dir = (folder == null || folder.isEmpty()) ? "" : folder + "/";
+            FTPClient ftp = client();
             String remotePath = config.remoteDir() + dir + fileName;
             log.info("FTP: скачиваю '{}'", remotePath);
 
@@ -143,46 +130,29 @@ public class FtpStorage implements FileStorage {
                     return null;
                 }
             }
-            ftp.logout();
             return temp;
         } catch (IOException e) {
             log.error("FTP: ошибка скачивания", e);
             return null;
-        } finally {
-            try {
-                ftp.disconnect();
-            } catch (IOException ignored) {
-            }
         }
     }
 
     @Override
     public boolean delete(String folder, String fileName) {
-        FTPClient ftp = new FTPClient();
-        ftp.setControlEncoding(config.controlEncoding());
+        String dir = subDir(folder);
         try {
-            ftp.connect(config.host());
-            if (!FTPReply.isPositiveCompletion(ftp.getReplyCode()) || !ftp.login(config.user(), config.password())) {
-                return false;
-            }
-            String dir = (folder == null || folder.isEmpty()) ? "" : folder + "/";
+            FTPClient ftp = client();
             boolean done = ftp.deleteFile(config.remoteDir() + dir + fileName);
             log.info("FTP: deleteFile={}, код={}", done, ftp.getReplyCode());
-            ftp.logout();
             return done;
         } catch (IOException e) {
             log.error("FTP: ошибка удаления", e);
             return false;
-        } finally {
-            try {
-                ftp.disconnect();
-            } catch (IOException ignored) {
-            }
         }
     }
 
     @Override
-    public String userFolder(BotUser user) {
+    public String userFolder(UserModel user) {
         return folderResolver.userFolder(user);
     }
 
@@ -204,5 +174,18 @@ public class FtpStorage implements FileStorage {
                 ftp.changeWorkingDirectory(current.toString());
             }
         }
+    }
+
+    /** Подпапка внутри remoteDir: пустая строка — общая папка из конфига, иначе — личная папка юзера */
+    private String subDir(String folder) {
+        if (folder == null || folder.isEmpty()) {
+            return normalize(config.publicFolder()) + "/";
+        }
+        return normalize(folder) + "/";
+    }
+
+    /** Слэши в нужную сторону, без ведущего слэша — remoteDir уже заканчивается на '/' */
+    private String normalize(String s) {
+        return s.replace('\\', '/').replaceAll("^/+", "");
     }
 }

@@ -1,15 +1,15 @@
 package bot.command;
 
-import bot.service.MessageSender;
+import bot.service.MessageSenderService;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
-public class ReflectionAPI implements Command {
+public class ReflectionAPICommand implements Command {
 
-    private final MessageSender messageSender;
+    private final MessageSenderService messageSender;
 
     private final String startText = "<b>ReflectionAPI</b> — инструмент, позволяющий программе исследовать и модифицировать свою собственную структуру и поведение во время выполнения.";
 
-    public ReflectionAPI(MessageSender messageSender) {
+    public ReflectionAPICommand(MessageSenderService messageSender) {
         this.messageSender = messageSender;
     }
 

@@ -1,6 +1,7 @@
 package bot.service;
 
 import bot.config.Config;
+import bot.config.ConfigReader;
 import org.apache.commons.net.ftp.FTP;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPReply;
@@ -16,8 +17,29 @@ import java.nio.file.Path;
 
 public class FtpService {
     private static final Logger log = LoggerFactory.getLogger(FtpService.class);
+
     private static final int MAX_ATTEMPTS = 3;
     private static final long RETRY_DELAY_MS = 5000;
+
+
+    /*private FTPClient open() throws IOException {
+        FTPClient client = new FTPClient();
+        client.setConnectTimeout(10_000);          // не зависаем, если сервер молчит
+        client.connect("192.168.1.1");
+        if (!FTPReply.isPositiveCompletion(client.getReplyCode())) {
+            client.disconnect();
+            throw new IOException("FTP: сервер отклонил соединение");
+        }
+        if (!client.login("admin", "admin")) {
+            client.disconnect();
+            throw new IOException("FTP: неверный логин/пароль");
+        }
+        client.enterLocalPassiveMode();            // важно для работы через NAT/роутер
+        client.setFileType(FTP.BINARY_FILE_TYPE);  // фото — бинарные данные
+        client.setSoTimeout(30_000);               // таймаут чтения, чтобы операция не висела вечно
+        return client;
+    }*/
+
 
     /** Подключение с ретраями: если не удалось после N попыток — возвращает null, не бросает исключений */
     private static FTPClient connectWithRetry(Config config) {

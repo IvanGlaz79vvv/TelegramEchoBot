@@ -16,11 +16,11 @@ public class BotInitializer {
     private static final Logger log = LoggerFactory.getLogger(BotInitializer.class);
     private final Config config;
     private final TelegramClient telegramClient;
-    private final MessageSender messageSender;
+    private final MessageSenderService messageSender;
     private final KeyboardFactory keyboardFactory;
-    private final FileStorage fileStorage;
-    private final FileRegistry fileRegistry;
-    private final PhotoHandler photoHandler;
+    private final FileStorageService fileStorage;
+//    private final FileRegistry fileRegistry;
+    private final PhotoHandlerService photoHandler;
     private final UploadModeService uploadModeService;
 
 
@@ -28,14 +28,14 @@ public class BotInitializer {
         var configReader = new ConfigReaderProperties();
         this.config = configReader.read();
         this.telegramClient = new OkHttpTelegramClient(config.botApiToken());
-        this.keyboardFactory = new KeyboardFactory();
-        this.fileStorage = config.useFtp()
-                ? new FtpStorage(config)
-                : new LocalStorage(config);
         this.uploadModeService = new  UploadModeService();
-        this.messageSender = new MessageSender(telegramClient, keyboardFactory, uploadModeService);
-        this.fileRegistry = new FileRegistry();
-        this.photoHandler = new PhotoHandler(messageSender, fileStorage, fileRegistry, uploadModeService);
+        this.keyboardFactory = new KeyboardFactory(uploadModeService);
+        this.fileStorage = config.useFtp()
+                ? new FtpStorageService(config)
+                : new LocalStorageService(config);
+        this.messageSender = new MessageSenderService(telegramClient, keyboardFactory, uploadModeService);
+//        this.fileRegistry = new FileRegistry();
+        this.photoHandler = new PhotoHandlerService(messageSender, fileStorage, /*fileRegistry,*/ uploadModeService, keyboardFactory);
     }
 
     public void start() {

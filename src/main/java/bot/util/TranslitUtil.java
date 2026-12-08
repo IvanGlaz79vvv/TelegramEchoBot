@@ -2,7 +2,7 @@ package bot.util;
 
 import java.util.Map;
 
-public class Translit {
+public class TranslitUtil {
     private static final Map<Character, String> MAP = Map.ofEntries(
             Map.entry('а', "a"), Map.entry('б', "b"), Map.entry('в', "v"),
             Map.entry('г', "g"), Map.entry('д', "d"), Map.entry('е', "e"),

@@ -1,16 +1,16 @@
 package bot.command;
 
-import bot.service.MessageSender;
+import bot.service.MessageSenderService;
 import org.telegram.telegrambots.meta.api.objects.Update;
 
 import java.nio.file.Path;
 
 public class PublicCommand implements Command {
-    private final MessageSender messageSender;
+    private final MessageSenderService messageSender;
     private final String commandText;
     private final Path folder;
 
-    public PublicCommand(String commandText, Path folder, MessageSender messageSender) {
+    public PublicCommand(String commandText, Path folder, MessageSenderService messageSender) {
         this.commandText = commandText;
         this.folder = folder;
         this.messageSender = messageSender;

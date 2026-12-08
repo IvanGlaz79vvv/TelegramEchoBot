@@ -1,8 +1,8 @@
 package bot.service;
 
 import bot.config.Config;
-import bot.model.BotUser;
-import bot.util.FolderResolver;
+import bot.model.UserModel;
+import bot.util.FolderResolverUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,15 +13,15 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
-public class LocalStorage implements FileStorage {
-    Logger log = LoggerFactory.getLogger(LocalStorage.class);
+public class LocalStorageService implements FileStorageService {
+    Logger log = LoggerFactory.getLogger(LocalStorageService.class);
     Config config;
-    FolderResolver folderResolver;
+    FolderResolverUtil folderResolver;
     ScanDirService scanDirService;
 
-    public LocalStorage(Config config) {
+    public LocalStorageService(Config config) {
         this.config = config;
-        folderResolver = new FolderResolver(config);
+        folderResolver = new FolderResolverUtil(config);
         this.scanDirService = new ScanDirService();
     }
 
@@ -102,7 +102,7 @@ public class LocalStorage implements FileStorage {
     }
 
     @Override
-    public String userFolder(BotUser user) {
+    public String userFolder(UserModel user) {
         return folderResolver.userFolder(user);
     }
 }

@@ -1,8 +1,7 @@
 package bot.service;
 
-import bot.config.Config;
 import bot.keyboard.KeyboardFactory;
-import bot.util.MessageInfo;
+import bot.util.MessageInfoUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.telegram.telegrambots.meta.api.methods.GetFile;
@@ -10,7 +9,7 @@ import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.send.SendPhoto;
 import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.Update;
-import org.telegram.telegrambots.meta.api.objects.message.Message;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboard;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboardMarkup;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
@@ -19,35 +18,43 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 
-public class MessageSender {
-    private static final Logger log = LoggerFactory.getLogger(MessageSender.class);
+public class MessageSenderService {
+    private static final Logger log = LoggerFactory.getLogger(MessageSenderService.class);
     private final TelegramClient telegramClient;
     private final KeyboardFactory keyboardFactory;
     private final UploadModeService uploadMode;
 
-    public MessageSender(TelegramClient telegramClient, KeyboardFactory keyboardFactory, UploadModeService uploadMode) {
+    public MessageSenderService(TelegramClient telegramClient, KeyboardFactory keyboardFactory, UploadModeService uploadMode) {
         this.telegramClient = telegramClient;
         this.keyboardFactory = keyboardFactory;
         this.uploadMode = uploadMode;
     }
 
     public void sendText(Update update, String text, boolean html) {
-        sendText(update, text, html, keyboardFactory.makeKeyboard(uploadMode.get(MessageInfo.of(update).chatId())));
+        sendText(update, text, html, keyboardFactory.makeKeyboard(uploadMode.get(MessageInfoUtil.of(update).chatId())));
     }
 
     public void sendText(Update update, String text, boolean html, ReplyKeyboardMarkup keyboard) {
         var request = SendMessage.builder()
-                .chatId(MessageInfo.of(update).chatId())
+                .chatId(MessageInfoUtil.of(update).chatId())
                 .text(text)
                 .parseMode(html ? "HTML" : null)
                 .replyMarkup(keyboard)
                 .build();
-
         try {
             telegramClient.execute(request);
         } catch (TelegramApiException e) {
             log.error("Ошибка отправки сообщения", e);
         }
+    }
+
+    /** Отправка по chatId с произвольной клавиатурой — для обновления клавиатуры после загрузки */
+    public void sendText(Long chatId, String text, ReplyKeyboardMarkup keyboard) {
+        execute(SendMessage.builder()
+                .chatId(chatId)
+                .text(text)
+                .replyMarkup(keyboard)
+                .build());
     }
 
     /** Отправка по chatId — когда Update под рукой не нужен */
@@ -58,20 +65,19 @@ public class MessageSender {
                 .build());
     }
 
-    public void sendPhoto(Update update, File photo, ReplyKeyboardMarkup keyboard) {
+    /** Единственная точка отправки фото: клавиатура — обычная или инлайн, неважно */
+    public void sendPhoto(Update update, File photo, ReplyKeyboard keyboard) {
         SendPhoto request = SendPhoto.builder()
-                .chatId(MessageInfo.of(update).chatId())
+                .chatId(MessageInfoUtil.of(update).chatId())
                 .photo(new InputFile(photo))
                 .replyMarkup(keyboard)
                 .build();
-
         try {
             telegramClient.execute(request);
         } catch (TelegramApiException e) {
             log.error("Не удалось отправить фото", e);
         }
     }
-
 
     /**
      * Скачивает файл Telegram по fileId во временный файл на диске.
@@ -100,18 +106,6 @@ public class MessageSender {
             telegramClient.execute(message);
         } catch (TelegramApiException e) {
             log.error("Не удалось отправить сообщение: {}", e.getMessage(), e);
-        }
-    }
-
-    /**
-     * Единая точка картинок (фото): все исключения и логи живут здесь
-     */
-    private Message execute(SendPhoto message) {
-        try {
-            return telegramClient.execute(message);
-        } catch (TelegramApiException e) {
-            log.error("Не удалось отправить картинку: {}", e.getMessage(), e);
-            return null;
         }
     }
 }
