@@ -15,27 +15,29 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 
 public class PhotoHandlerService {
-    Logger log = LoggerFactory.getLogger(PhotoHandlerService.class);
+    private static final Logger log = LoggerFactory.getLogger(PhotoHandlerService.class);
     private final MessageSenderService messageSender; // скачает по fileId
     private final FileStorageService storage;         // локальный или FTP — неважно
-//    private final FileRegistry registry;
-    private final UploadModeService uploadMode;
-    KeyboardFactory keyboardFactory;
+    private final FileRegistryService fileRegistryService;
+    private final UploadModeService uploadModeService;
+    private final KeyboardFactory keyboardFactory;
 
-    public PhotoHandlerService(MessageSenderService messageSender, FileStorageService storage/*, FileRegistry registry*/, UploadModeService uploadMode, KeyboardFactory keyboardFactory) {
+    public PhotoHandlerService(MessageSenderService messageSender, FileStorageService storage,
+                               FileRegistryService fileRegistryService, UploadModeService uploadModeService,
+                               KeyboardFactory keyboardFactory) {
         this.messageSender = messageSender;
         this.storage = storage;
-//        this.registry = registry;
-        this.uploadMode = uploadMode;
+        this.uploadModeService = uploadModeService;
         this.keyboardFactory = keyboardFactory;
+        this.fileRegistryService = fileRegistryService;
     }
 
     /**
-     * Фото: Telegram всегда отдаёт JPEG, поэтому расширение фиксируем здесь
+     * Фото: Telegram всегда отдаёт JPEG, поэтому расширение фиксируем здесь.
+     * Размеры берём из PhotoSize и сразу пишем в реестr — галерее не придётся их мерять.
      */
     public void savePhoto(Message message) {
         List<PhotoSize> photoSizes = message.getPhoto();
@@ -47,15 +49,20 @@ public class PhotoHandlerService {
         String fileId = photoSize.getFileId();
 
         String fileName = sanitizeFileName(message.getCaption()) + ".jpg";
-
-        saveToStorage(message, fileId, fileName);
+        saveToStorage(message, fileId, fileName, photoSize.getWidth(), photoSize.getHeight());
     }
 
     /**
-     * Документ: имя из подписи, расширение — из оригинального имени файла
+     * Документ: имя из подписи, расширение — из оригинального имени файла.
+     * Размеров у документа нет — реестр получит запись без width/height,
+     * при первом открытии галереи их дозапишет measure().
      */
     public void saveDocument(Message message) {
         Document doc = message.getDocument();
+        if (doc == null) {
+            log.warn("В сообщении нет документа: {}", message.getMessageId());
+            return;
+        }
         String fileId = doc.getFileId();
         String originalName = doc.getFileName();
 
@@ -67,17 +74,23 @@ public class PhotoHandlerService {
             }
             name = sanitizeFileName(message.getCaption()) + extension;
         } else {
-            name = originalName; // без подписи — оставляем оригинальное имя
+            // без подписи — оставляем оригинальное имя;
+            // если Telegram прислал документ вовсе без имени — фолбэк на дату
+            if (originalName == null || originalName.isBlank()) {
+                originalName = LocalDateTime.now()
+                        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss")) + ".dat";
+            }
+            name = originalName;
         }
-
-        saveToStorage(message, fileId, name);
+        saveToStorage(message, fileId, name, null, null);
     }
 
     /**
-     * Общая механика: скачать → сохранить → зарегистрировать → убрать временный
+     * Общая механика: скачать → сохранить → зарегистрировать → убрать временный.
+     * Удаление temp-файла — сразу после upload, чтобы любые ранние выходы
+     * (неудачная загрузка) не оставляли мусор на диске.
      */
-    private void saveToStorage(Message message, String fileId, String fileName) {
-
+    private void saveToStorage(Message message, String fileId, String fileName, Integer width, Integer height) {
         User user = message.getFrom();
         UserModel botUser = new UserModel(user.getId(), user.getFirstName());
 
@@ -89,64 +102,43 @@ public class PhotoHandlerService {
             return;
         }
 
-        FolderTypeCommand mode = uploadMode.get(botUser.chatId());
+        FolderTypeCommand mode = uploadModeService.get(botUser.chatId());
         String folder = (mode == FolderTypeCommand.PUBLIC) ? "" : storage.userFolder(botUser);
-        log.info("Режим загрузки: {} → сохраняю в '{}'", mode, folder);
+        log.info("Режим загрузки: {} → сохраняем в '{}'", mode, folder);
         String where = (mode == FolderTypeCommand.PUBLIC) ? "общую" : "личную";
 
         // один-единственный листинг за всю операцию — до загрузки
-        List<String> raw = storage.list(folder);
-        log.info("storage.list('{}') вернул сырой список: {}", folder, raw);
-
-        List<String> existing = filesOnly(raw);
+        List<String> existing = KeyboardFactory.filesOnly(storage.list(folder));
         String unique = uniqueName(existing, fileName);
         if (!unique.equals(fileName)) {
-            log.info("Имя '{}' занято, сохраняю как '{}'", fileName, unique);
+            log.info("Имя '{}' занято, сохраняем как '{}'", fileName, unique);
         }
 
         List<String> savedNames = storage.upload(tempFile.toString(), folder, unique);
+
+        // temp больше не нужен — убираем сразу, до любых ранних выходов
+        try {
+            Files.deleteIfExists(tempFile);
+        } catch (IOException e) {
+            log.warn("Не удалось удалить временный файл {}", tempFile, e);
+        }
 
         if (savedNames.isEmpty()) {
             log.warn("Не удалось сохранить файл для пользователя {}", user.getId());
             return;
         }
 
-        // клавиатуру собираем из «что было» + «что только что сохранили»,
-        // а не из повторного листинга — так в неё не попадают фантомы и дубли
-        List<String> names = new ArrayList<>(existing);
-        for (String saved : savedNames) {
-            if (!names.contains(saved)) {
-                names.add(saved);
-            }
+        // Регистрируем в реестре: ключ "папка/имя" -> fileId Telegram (+ размеры, если известны).
+        // fileId отсюда возьмёт веб-интерфейс для превью
+        for (String actualName : savedNames) {
+            String key = folder.isEmpty() ? actualName : folder + "/" + actualName;
+            fileRegistryService.put(key, fileId, width, height);
+            log.info("Файл зарегистрирован в реестре: {}", key);
         }
 
+        // Сообщение без фото-клавиатуры: показ переехал в веб-интерфейс
         messageSender.sendText(botUser.chatId(),
-                "Файл сохранён в " + where + " папку: " + savedNames.get(0),
-                keyboardFactory.folderKeyboard(mode, folder, names));
-
-
-        //TODO: кэш fileId для отправки без повторного скачивания с FTP. Когда вернём FileRegistry — здесь будем сохранять пару "папка/имя" -> fileId ОТПРАВЛЕННОГО файла (не исходного!), см. обсуждение: fileId пользователя и fileId из ответа Telegram — разные вещи.
-        /*for (String actualName : savedNames) {
-            String key = folder + "/" + actualName;
-            registry.put(key, fileId);
-            log.info("Файл зарегистрирован: ключ='{}', fileId='{}'", key, fileId);
-        }*/
-
-        try {
-            Files.deleteIfExists(tempFile);
-        } catch (IOException e) {
-            log.warn("Не удалось удалить временный файл {}", tempFile, e);
-        }
-    }
-
-    /** Оставляет только файлы: у файлов есть расширение (точка в имени), папки юзеров вида "81107993_Алёна..." — нет */
-    private List<String> filesOnly(List<String> items) {
-        if (items == null) {
-            return List.of();
-        }
-        return items.stream()
-                .filter(name -> name != null && name.contains("."))
-                .collect(java.util.stream.Collectors.toList());
+                "Файл сохранён в " + where + " папку: " + savedNames.get(0));
     }
 
     /**
@@ -162,7 +154,10 @@ public class PhotoHandlerService {
                 ? LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"))
                 : cleaned;
     }
-    /** Гарантирует уникальность имени: при повторе добавляет суффикс " (1)", " (2)", ... */
+
+    /**
+     * Гарантирует уникальность имени: при повторе добавляет суффикс " (1)", " (2)", ...
+     */
     private String uniqueName(List<String> existing, String fileName) {
         if (!existing.contains(fileName)) {
             return fileName;
@@ -176,9 +171,9 @@ public class PhotoHandlerService {
         }
         int i = 1;
         while (existing.contains(base + " (" + i + ")" + ext)) {
+
             i++;
         }
         return base + " (" + i + ")" + ext;
     }
-
 }

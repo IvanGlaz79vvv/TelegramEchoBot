@@ -1,0 +1,7 @@
+ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -R 80:localhost:9090 nokey@localhost.run
+
+ssh -R 80:localhost:9090 nokey@localhost.run
+
+
+
+cloudflared tunnel run home

@@ -9,7 +9,7 @@ public class UploadModeService {
     private final Map<Long, FolderTypeCommand> mode = new ConcurrentHashMap<>();
 
     public FolderTypeCommand get(Long chatId) {
-        return mode.getOrDefault(chatId, FolderTypeCommand.MY); // по умолчанию — личная
+        return mode.getOrDefault(chatId, FolderTypeCommand.PUBLIC); // по умолчанию — общая: клавиатура при /start показывает «Грузить в: общая»
     }
 
     public void set(Long chatId, FolderTypeCommand type) {

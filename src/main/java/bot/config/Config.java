@@ -15,7 +15,9 @@ public record Config(String botApiToken,
                      Path PUBLIC,
                      String publicFolder,
                      boolean useFtp,
-                     String myId) {
+                     String myId,
+                     int webport,
+                     String galleryUrl) {
 
     private static final Logger log = LoggerFactory.getLogger(Config.class);
 
@@ -23,6 +25,7 @@ public record Config(String botApiToken,
         require(botApiToken, "botApiToken");
         require(PHOTO_DIR, "PHOTO_DIR");
         require(PUBLIC, "PUBLIC");
+        require(galleryUrl,  "galleryUrl");
         if (useFtp) {
             require(host, "host");
             require(user, "user");
@@ -32,14 +35,10 @@ public record Config(String botApiToken,
             require(publicFolder, "publicFolder");
         }
 
+
         log.info("Конфигурация загружена: PUBLIC={}, режим: {}, publicFolder={}",
                 PUBLIC, useFtp ? "ftp" : "локальная папка", publicFolder);
 
-        /*if (useFtp) {
-            log.info("Конфигурация загружена: PUBLIC={}, режим: ftp, host={}", PUBLIC, host);
-        } else {
-            log.info("Конфигурация загружена: PUBLIC={}, режим: локальная папка", PUBLIC);
-        }*/
     }
 
     private static void require(Object value, String name) {

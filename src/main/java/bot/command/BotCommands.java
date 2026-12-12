@@ -1,7 +1,6 @@
 package bot.command;
 
 import bot.keyboard.KeyboardFactory;
-import bot.service.FileStorageService;
 import bot.service.MessageSenderService;
 import bot.service.UploadModeService;
 import org.slf4j.Logger;
@@ -12,17 +11,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-
 public class BotCommands {
     private static final Logger log = LoggerFactory.getLogger(BotCommands.class);
     private final MessageSenderService messageSender;
     private final Map<String, Command> commandHandlers = new HashMap<>();
-    private final UploadModeService uploadModeService;
 
-    public BotCommands(MessageSenderService messageSender, FileStorageService fileStorage, KeyboardFactory keyboardFactory, UploadModeService uploadModeService) {
+    public BotCommands(MessageSenderService messageSender, KeyboardFactory keyboardFactory, UploadModeService uploadModeService) {
         this.messageSender = messageSender;
-        this.uploadModeService = uploadModeService;
-        registerCommands(fileStorage, keyboardFactory, uploadModeService);
+        registerCommands(keyboardFactory, uploadModeService);
     }
 
     // Список надписей для кнопок (в том порядке, как хотим видеть)
@@ -41,16 +37,15 @@ public class BotCommands {
             Map.entry("❓Помощь", "/help")
     );
 
-    private void registerCommands(FileStorageService fileStorage, KeyboardFactory keyboardFactory, UploadModeService uploadModeService) {
+    private void registerCommands(KeyboardFactory keyboardFactory, UploadModeService uploadModeService) {
+        commandHandlers.put("/public", new FolderCommand("/public", FolderTypeCommand.PUBLIC, messageSender, uploadModeService));
+        commandHandlers.put("/myfolder", new FolderCommand("/switch-mine", FolderTypeCommand.MY, messageSender, uploadModeService));
+
         List<Class<? extends Command>> classes = List.of(
                 StartCommand.class,
                 HelpCommand.class
                 // сюда потом добавишь другие простые команды, когда будут
         );
-
-        commandHandlers.put("/public", new FolderCommand("/public", FolderTypeCommand.PUBLIC, fileStorage, messageSender, keyboardFactory, uploadModeService));
-        commandHandlers.put("/myfolder", new FolderCommand("/switch-mine", FolderTypeCommand.MY, fileStorage, messageSender, keyboardFactory, uploadModeService));
-        commandHandlers.put("delete_file", new DeleteFileCallbackCommand(fileStorage, messageSender, keyboardFactory, uploadModeService));
 
         for (Class<? extends Command> clazz : classes) {
             Command cmd = createCommandInstance(clazz);

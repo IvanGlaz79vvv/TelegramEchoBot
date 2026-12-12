@@ -26,4 +26,9 @@ public interface FileStorageService {
 
     /** Единая формула личной папки: "chatId_firstName". */
     String userFolder(UserModel user);
+
+    /** Возвращает ли download() временную копию, которую надо удалить после отправки. */
+    default boolean isTemporary(Path file) {
+        return false; // локальный режим: это оригинал, не трогаем
+    }
 }
